@@ -41,8 +41,9 @@ td:first-child,th:first-child{text-align:left}
 details.more>summary{cursor:pointer;color:var(--acc);margin-top:10px;font-size:14px}
 .coach{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14px;line-height:1.5}
 </style>
-<link rel="stylesheet" href="/game-theme.css?v=workspace2">
+<link rel="stylesheet" href="/game-theme.css?v=choices3">
 <link rel="icon" href="/favicon.ico?v=seojin-a" type="image/x-icon">
+<link rel="stylesheet" href="/desktop-layout.css">
 </head>
 <body>
 <div class="wrap">
@@ -146,7 +147,7 @@ details.more>summary{cursor:pointer;color:var(--acc);margin-top:10px;font-size:1
         <canvas id="i1" style="margin-top:6px"></canvas>
         <div class="sub" id="idxLegend" style="margin-top:4px"></div>
       </div>
-      <div class="row" id="ans1">
+      <div class="row" id="ans1"><strong class="choice-prompt">이 돌파는 성공할까요?</strong>
         <button class="up grow" data-a="1">성공 ▲</button>
         <button class="dn grow" data-a="0">실패 ▼</button>
       </div>
@@ -164,6 +165,7 @@ details.more>summary{cursor:pointer;color:var(--acc);margin-top:10px;font-size:1
       <div id="opts"></div>
       <button class="pri" id="pick2" style="width:100%" disabled>선택 확정</button>
     </div>
+    <p class="choice-receipt" role="status" id="choiceReceipt"></p>
     <div id="result" class="res hide"></div>
     <button class="pri hide" id="nextBtn" style="width:100%;margin-top:10px">다음</button>
   </div>
@@ -214,7 +216,20 @@ const mdd=h=>{let pk=h[0],m=0;h.forEach(v=>{pk=Math.max(pk,v);m=Math.min(m,v/pk-
 let tBuys=0,tSumR=0,tWins=0,tPass=0;
 let round=0,score=0,streak=0,right=0,cur=null,used=new Set(),timer=null,locked=false;
 
-function seg(id,attr,cb){document.querySelectorAll(id+' button').forEach(b=>b.onclick=()=>{document.querySelectorAll(id+' button').forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(b.dataset[attr])})}
+function selectOption(button, selected) {
+  button.classList.toggle('on', selected);
+  button.setAttribute('aria-pressed', String(selected));
+}
+function seg(id, attr, cb) {
+  const buttons = document.querySelectorAll(id+' button');
+  buttons.forEach(button => {
+    selectOption(button, button.classList.contains('on'));
+    button.onclick = () => {
+      buttons.forEach(option => selectOption(option, option === button));
+      cb(button.dataset[attr]);
+    };
+  });
+}
 seg('#modeSeg','m',v=>{mode=+v;desc()});seg('#mkSeg','k',v=>{mk=v;baseInfo()});seg('#perSeg','p',v=>{per=v;baseInfo()});seg('#ratioSeg','r',v=>ratio=v);seg('#nSeg','n',v=>{totalSel=+v;quickInfo()});
 seg('#costSeg','c',v=>{useCost=v=='1';baseInfo()});seg('#stopSeg','s',v=>{stopPct=+v;baseInfo()});seg('#exitSeg','x',v=>exitRule=v);
 function desc(){
@@ -222,7 +237,7 @@ function desc(){
   $('#ratioBox').classList.toggle('hide',mode!=1);$('#exitBox').classList.toggle('hide',mode!=4);quickInfo();
 }
 function quickInfo(){const mn={1:'① 성공/실패',2:'② 베스트 고르기',3:'③ 매매 연습',4:'④ 연속 매매',5:'⑤ 피벗 찾기'}[mode];$('#quickInfo').textContent=`현재 설정: ${mn} · ${{ALL:'전체 시장',KR:'국장',US:'미장'}[mk]} · ${totalSel}라운드 (아래에서 바꿀 수 있어요)`}
-function syncMode(){document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.m==mode));desc()}
+function syncMode(){document.querySelectorAll('#modeSeg button').forEach(b=>selectOption(b,+b.dataset.m==mode));desc()}
 /* 실전 기저율: 선택한 시장·기간의 전체 돌파 사례 성공률/평균 수익 */
 function baseStat(m,p){let n=0,w=0,s=0;(m=='ALL'?['KR','US']:[m]).forEach(k=>(p=='ALL'?['pre','post']:[p]).forEach(pp=>{const o=(SD().base[k]||{})[pp]||{};Object.values(o).forEach(b=>{n+=b[0];w+=useCost?b[3]:b[1];s+=(useCost?b[4]:b[2])*b[0]})}));return n?{n,win:w/n*100,avg:s/n}:null}
 function baseInfo(){quickInfo();const b=baseStat(mk,per);$('#baseInfo').innerHTML=b?`실전 기저율: 돌파 ${b.n.toLocaleString()}건 중 20일 +3% 초과는 <b>${b.win.toFixed(0)}%</b>, 평균 수익 <b>${fmt(b.avg)}</b> (손절 -${stopPct}% 포함${useCost?', 비용 반영':''}). 모두 '실패'라고 찍어도 ${(100-b.win).toFixed(0)}% 맞습니다.`:''}
@@ -335,6 +350,7 @@ renderNoteCard();renderDaily();
 function setHud(){$('#prog').textContent=`${daily?'📅 ':review?'📓 ':''}${round}/${total} 라운드`;const b=v=>`<b style="color:var(--tx)">${v}</b>`;
   $('#hud').innerHTML=mode==4?`자본 ${b(eq.toFixed(1))} · 낙폭 ${b(mdd(eqHist).toFixed(1)+'%')}`:`점수 ${b(score)} · 연속 ${b(streak)}`}
 function next(){
+  $('#choiceReceipt').textContent='';
   if(round>=total)return finish();
   window.scrollTo(0,0);
   round++;locked=false;setHud();$('#result').classList.add('hide');$('#nextBtn').classList.add('hide');
@@ -351,7 +367,7 @@ function next(){
     $('#q1').classList.add('hide');$('#q2').classList.remove('hide');
     cur=pick4();pickIdx=-1;$('#pick2').disabled=true;$('#pick2').classList.remove('hide');
     const box=$('#opts');box.innerHTML='';
-    cur.forEach((q,i)=>{const d=document.createElement('div');d.className='card opt';d.innerHTML=`<span class="n">${'①②③④'[i]}</span><canvas></canvas>`;d.onclick=()=>{if(locked)return;pickIdx=i;[...box.children].forEach((c,j)=>c.classList.toggle('sel',j==i));$('#pick2').disabled=false};box.appendChild(d)});
+    cur.forEach((q,i)=>{const d=document.createElement('button');d.type='button';d.setAttribute('aria-label',(i+1)+'번 차트');d.setAttribute('aria-pressed','false');d.className='card opt';d.innerHTML=`<span class="n">${'①②③④'[i]}</span><canvas></canvas>`;d.onclick=()=>{if(locked)return;pickIdx=i;[...box.children].forEach((c,j)=>{c.classList.toggle('sel',j==i);c.setAttribute('aria-pressed',j==i)});$('#pick2').disabled=false};box.appendChild(d)});
     requestAnimationFrame(()=>{[...box.children].forEach((d,i)=>draw(d.querySelector('canvas'),cur[i],PRE,190,{label:'    '}))});
     $('#idxLegend').textContent='';
   }
@@ -411,12 +427,12 @@ function tradeBtns(){
   if(!T.bought){
     i.textContent=`피벗 돌파 시 체결(갭 상승이면 시가). 체결가 = 100, 손절선 ${stopL()}(-${stopPct}%)는 자동 적용됩니다.`;
     b.innerHTML='<button class="up grow" id="tBuy">매수</button><button class="grow" id="tPass">패스</button>';
-    $('#tBuy').onclick=()=>{T.bought=true;T.k=0;tradeBtns()};$('#tPass').onclick=()=>tradeEnd(null,'pass');
+    $('#tBuy').onclick=()=>{$('#choiceReceipt').textContent='내 선택 · 매수';T.bought=true;T.k=0;tradeBtns()};$('#tPass').onclick=()=>{if(!locked){$('#choiceReceipt').textContent='내 선택 · '+$('#tPass').textContent;tradeEnd(null,'pass')}};
   }else{
     const j=PRE+T.k-1,p=T.k?cur.c[j]-100:0;
     i.innerHTML=T.k?`보유 <b>${T.k}일째</b> · 평가 <b class="${p>=0?'good':'bad'}">${fmt(p)}</b> (최대 ${POST}일, 남은 ${POST-T.k}일)`:'매수 주문을 걸었습니다. 돌파일 장을 열어 보세요.';
     b.innerHTML=`<button class="pri grow" id="tHold">${T.k?'하루 더 보유':'돌파일 열기'}</button><button class="dn grow" id="tSell" ${T.k<1?'disabled':''}>오늘 종가 매도</button>`;
-    $('#tHold').onclick=tradeHold;$('#tSell').onclick=()=>tradeEnd(cur.c[j],'sold');
+    $('#tHold').onclick=()=>{if(!locked){$('#choiceReceipt').textContent='내 선택 · '+$('#tHold').textContent;tradeHold()}};$('#tSell').onclick=()=>{if(!locked){$('#choiceReceipt').textContent='내 선택 · '+$('#tSell').textContent;tradeEnd(cur.c[j],'sold')}};
   }
 }
 function tradeHold(){
@@ -457,7 +473,7 @@ $('#c1').addEventListener('click',e=>{
   P5.mark=m.hi-yy/m.ph*(m.hi-m.lo);draw(cv,cur,PRE,300,{hidePv:true,mark:P5.mark});
   $('#p5Info').textContent=`내 피벗: 마지막 종가 대비 ${fmt(P5.mark-cur.c[PRE-1])}`;$('#p5Ok').disabled=false});
 $('#p5Ok').onclick=()=>{
-  if(!P5||P5.mark==null||locked)return;locked=true;P5.done=true;
+  if(!P5||P5.mark==null||locked)return;locked=true;P5.done=true;$('#choiceReceipt').textContent=$('#p5Info').textContent;
   const q=cur,mark=P5.mark,err=Math.abs(mark-q.pv)/q.pv*100,pts=err<=.5?15:err<=1?10:err<=2?6:err<=3?3:0;
   p5Errs.push(err);score+=pts;if(pts>=10){right++;streak++}else streak=0;
   st.g5.n++;st.g5.sumErr+=err;if(err<=1)st.g5.hit++;store.set('bo_stats',st);setHud();$('#ans5').classList.add('hide');
@@ -483,7 +499,7 @@ function tradeBtns4(){
   const m=moodMsg();
   $('#tInfo').innerHTML=`자본 <b>${eq.toFixed(1)}</b> · 청산 ${XN[exitRule]} + 손절 -${stopPct}% 자동 · 최대 손실 = 비중 × ${stopPct}%`+(m?`<div class="warn" style="margin-top:4px">${m}</div>`:'');
   $('#tBtns').innerHTML='<button class="grow" data-w="0">패스</button>'+WS.map(w=>`<button class="up grow" data-w="${w}">${w*100}%</button>`).join('');
-  document.querySelectorAll('#tBtns button').forEach(b=>b.onclick=()=>trade4(+b.dataset.w));
+  document.querySelectorAll('#tBtns button').forEach(b=>b.onclick=()=>{if(!locked){$('#choiceReceipt').textContent='내 선택 · '+b.textContent;trade4(+b.dataset.w)}});
 }
 function trade4(w){
   if(locked)return;locked=true;
@@ -522,6 +538,7 @@ function drawEq(){
 function info(q){return `${q.mk=='KR'?'🇰🇷':'🇺🇸'} <b>${q.name}</b> (${q.code}) · ${q.date} 돌파 · <span class="tag">${PAT[q.pat]}</span>`}
 document.querySelectorAll('#ans1 button').forEach(b=>b.onclick=()=>{
   if(locked)return;locked=true;const a=b.dataset.a=='1',ok=a==okOf(cur);
+  $('#choiceReceipt').textContent='내 선택 · '+(a?'성공':'실패');
   st.g1.n++;if(ok)st.g1.ok++;bump(cur.pat,ok);ok?noteGood(cur):noteMiss(cur);logRes(cur,ok,0);
   if(ok){streak++;right++;score+=10+Math.min(streak-1,5)*2}else streak=0;
   store.set('bo_stats',st);setHud();
@@ -537,7 +554,7 @@ document.querySelectorAll('#ans1 button').forEach(b=>b.onclick=()=>{
   });
 });
 $('#pick2').onclick=()=>{
-  if(pickIdx<0||locked)return;locked=true;$('#pick2').classList.add('hide');
+  if(pickIdx<0||locked)return;locked=true;$('#choiceReceipt').textContent='내 선택 · '+(pickIdx+1)+'번 차트';$('#pick2').classList.add('hide');
   const rets=cur.map(netRet),order=[...rets.keys()].sort((a,b)=>rets[b]-rets[a]);
   const rank=order.indexOf(pickIdx);let pts=0;
   if(rank==0){pts=15;right++;streak++}else{streak=0;if(rank==1)pts=5}

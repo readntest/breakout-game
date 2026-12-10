@@ -261,6 +261,7 @@ function ma(a,n){return a.map((_,i)=>i<n-1?null:a.slice(i-n+1,i+1).reduce((x,y)=
 function setup(cv,h){const d=window.devicePixelRatio||1,w=cv.clientWidth;cv.width=w*d;cv.height=h*d;cv.style.height=h+'px';const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);return[g,w,h]}
 function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
 function draw(cv,q,upto,h,opt={}){
+  cv.redraw = () => draw(cv,q,upto,h,opt);
   // upto: 표시할 봉 수 (PRE 이상이면 돌파 이후 공개)
   const[g,W,H]=setup(cv,h);const bg=css('--bg'),sub=css('--sub');
   g.fillStyle=bg;g.fillRect(0,0,W,H);
@@ -296,6 +297,7 @@ function draw(cv,q,upto,h,opt={}){
   if(opt.label){g.fillStyle=sub;g.font='bold 13px system-ui';g.fillText(opt.label,8,16)}
 }
 function drawIdx(cv,q,upto,ex){
+  cv.redraw = () => drawIdx(cv,q,upto,ex);
   const[g,W,H]=setup(cv,64);g.fillStyle=css('--bg');g.fillRect(0,0,W,H);
   const names=Object.keys(q.idx),cols=['#4da3ff','#f5b84a'],pad=46,N=PRE+(ex??HOLD+4),n=Math.min(upto,q.c.length);
   let lo=1e9,hi=-1e9;names.forEach(k=>{for(let i=0;i<n;i++){lo=Math.min(lo,q.idx[k][i]);hi=Math.max(hi,q.idx[k][i])}});
@@ -647,7 +649,13 @@ function showTut(i){tutI=i;$('#tut').classList.remove('hide');$('#tut').style.di
 function closeTut(){$('#tut').classList.add('hide');$('#tut').style.display='';store.set('bo_tut',1)}
 $('#tutNext').onclick=()=>tutI>=TUT.length-1?closeTut():showTut(tutI+1);$('#tutSkip').onclick=closeTut;$('#helpBtn').onclick=()=>showTut(0);
 if(!store.get('bo_tut',0))showTut(0);
-window.addEventListener('resize',()=>{if(!$('#game').classList.contains('hide')&&cur&&!locked){if(mode==1){draw($('#c1'),cur,PRE,300);drawIdx($('#i1'),cur,PRE)}else if(mode==5)draw($('#c1'),cur,PRE,300,{hidePv:true,mark:P5&&P5.mark});else drawTrade(PRE+(mode==3&&T&&T.bought?T.k:0))}});
+// Redraw the last rendered frame, including revealed answers and selected pivots.
+window.addEventListener('resize', () => {
+  for (const canvas of document.querySelectorAll('#game canvas')) {
+    if (canvas.clientWidth && canvas.redraw) canvas.redraw();
+  }
+  if ($('#eqc').clientWidth) drawEq();
+});
 </script>
 </body>
 </html>
